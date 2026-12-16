@@ -82,9 +82,11 @@ flowchart LR
 
 The app opens one WebSocket session per conversation via `ai.live.connect(...)` in `App.tsx`
 (`startSession`), using the model saved in Settings. The model picker uses the Gemini model
-catalog and its Live capability metadata. Google Search is optional and off by default. The system prompt (also in
-`startSession`) is a hardcoded string that defines the tutor persona and the tool-calling rules —
-see [API_DOCUMENTATION.md](API_DOCUMENTATION.md) for the three declared tools.
+catalog and its Live capability metadata. Google Search is optional and off by default. Settings
+lets the user edit the full Gemini system prompt after unlocking its local PIN. The app expands
+`{{deviceName}}` and `{{webSearchInstructions}}` when it connects, including when it reconnects
+without Google Search. The built-in template lives in `services/systemPrompt.ts`. See
+[API_DOCUMENTATION.md](API_DOCUMENTATION.md) for the declared tools.
 
 ```mermaid
 sequenceDiagram
@@ -153,7 +155,7 @@ reloads.
 
 `Settings` (device name, volume, mic sensitivity, eye color, voice, API keys) lives in React state
 in `App.tsx`, edited through `SettingsMenu`. The device name, selected model, web-search
-preference, and both API keys are persisted to
+preference, custom system prompt, and both API keys are persisted to
 `localStorage` under fixed keys (`emo_robot_name_swastik`, `emo_robot_gemini_api_key_swastik`,
 `emo_robot_serper_api_key_swastik` — see the `STORAGE_KEY_*` constants). Everything else
 (volume, sensitivity, eye color, voice) is **not** persisted and resets to `DEFAULT_SETTINGS`

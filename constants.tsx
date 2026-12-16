@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   geminiApiKey: '',
   geminiModel: 'gemini-3.1-flash-live-preview',
   geminiGoogleSearch: false,
+  systemPrompt: null,
   serperApiKey: '',
 };
 

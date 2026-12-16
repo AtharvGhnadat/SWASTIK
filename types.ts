@@ -9,6 +9,7 @@ export interface Settings {
   geminiApiKey?: string;
   geminiModel: string;
   geminiGoogleSearch: boolean;
+  systemPrompt: string | null;
   serperApiKey?: string;
 }
 

@@ -5,10 +5,15 @@ this document is about what _isn't_ here rather than an access control model.
 
 ## Authentication / authorization
 
-**Not implemented.** There is no login, no session, no user concept, and no server that could
-enforce one. Anyone with physical access to the device (or the browser tab, in web mode) has full
-access to Settings, including both API keys. Double-tapping the screen or right-clicking opens
-Settings — there's no PIN or lock on it.
+Settings are device-local. The system prompt editor uses a four-digit PIN set on first use.
+The browser stores a salted PBKDF2 verifier and relocks the editor when Settings closes.
+The custom prompt is stored in browser storage and sent to Gemini when a session connects.
+This lock guards the editor against casual changes. Someone with access to browser developer
+tools or the device's storage can change or remove the local settings. The rest of Settings
+is accessible from the app header.
+
+The prompt editor uses Web Crypto in a secure browser context. See the
+[Web Crypto documentation](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/deriveBits).
 
 ## Implemented controls
 

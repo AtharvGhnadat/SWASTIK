@@ -11,7 +11,7 @@ npm test
 npm run build
 ```
 
-The Node.js tests cover model-list pagination, Live capability filtering, API error handling, and microphone frame order at 16, 44.1, and 48 kHz. They use fixtures and require no provider credentials.
+The Node.js tests cover model-list pagination, Live capability filtering, API error handling, microphone frame order at 16, 44.1, and 48 kHz, and prompt and PIN handling. They use fixtures and require no provider credentials.
 
 ## Manual checks
 
@@ -22,4 +22,5 @@ The Node.js tests cover model-list pagination, Live capability filtering, API er
 5. Use **Pause Microphone** and resume it. Reopen Settings to verify the model selection and web-search preference were saved.
 6. Ask to see a diagram during voice chat with the Serper key field empty. Verify Wikimedia Commons supplies an image and audio can start while the image loads.
 7. Enable Google Search for web answers on a project where Google rejects that tool. Verify SWASTIK retries once using the same model, shows the paused Search icon in the header, and keeps voice and diagrams available. Activate the icon to see the explanation. Verify a second quota rejection becomes an error.
-8. Perform the same microphone and settings checks on the device when producing an Electron or Android package.
+8. Set a prompt editor PIN in a fresh browser profile. Edit the full prompt and use **Save & Connect**. Reopen Settings, verify that a wrong PIN keeps the prompt locked, and check that the correct PIN unlocks the saved draft after a reload. Use **Restore default** and reconnect.
+9. Perform the same microphone and settings checks on the device when producing an Electron or Android package.

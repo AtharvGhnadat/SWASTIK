@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Settings } from '../types';
 import { EYE_COLORS as PRESETS } from '../constants';
+import { SystemPromptEditor } from './SystemPromptEditor';
 import {
   GEMINI_3_8_EXTENDED_THINKING,
   GEMINI_3_8_LIVE,
@@ -14,12 +15,14 @@ interface SettingsMenuProps {
   settings: Settings;
   onClose: () => void;
   onUpdate: (updates: Partial<Settings>) => void;
-  onReboot: (settings: Settings) => void;
+  onReboot: (settings: Settings) => boolean;
 }
 
 const SettingsMenu: React.FC<SettingsMenuProps> = ({ settings, onClose, onUpdate, onReboot }) => {
   const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [showSerperKey, setShowSerperKey] = useState(false);
+  const [promptDraft, setPromptDraft] = useState(settings.systemPrompt);
+  const [promptSaveFailed, setPromptSaveFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [catalog, setCatalog] = useState<{
     apiKey: string;
@@ -362,8 +365,17 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ settings, onClose, onUpdate
           </div>
         </div>
 
+        <SystemPromptEditor prompt={promptDraft} onChange={setPromptDraft} />
+        {promptSaveFailed && (
+          <p role="alert" className="text-xs text-red-300">
+            Could not save the system prompt. Check browser storage and try again.
+          </p>
+        )}
         <button
-          onClick={() => onReboot(settings)}
+          onClick={() => {
+            const systemPrompt = promptDraft?.trim() ? promptDraft : null;
+            setPromptSaveFailed(!onReboot({ ...settings, systemPrompt }));
+          }}
           className="w-full py-3 sm:py-4 bg-blue-600 text-white font-black text-xs sm:text-sm uppercase tracking-widest rounded-2xl sm:rounded-3xl hover:bg-blue-500 transition-all active:scale-95 shadow-lg shadow-blue-500/20"
         >
           Save & Connect

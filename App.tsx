@@ -19,6 +19,7 @@ import { RobotFacePanel } from './components/RobotFacePanel';
 import { WebSearchStatus } from './components/WebSearchStatus';
 import { VisualContextPanel } from './components/VisualContextPanel';
 import { visualContextService } from './services/visualContextService';
+import { buildSystemPrompt, loadSystemPrompt, saveSystemPrompt } from './services/systemPrompt';
 import {
   GEMINI_3_8_EXTENDED_THINKING,
   GEMINI_3_8_LIVE,
@@ -187,15 +188,24 @@ function persistSerperKey(key: string) {
 const App: React.FC = () => {
   const [status, setStatus] = useState<DeviceStatus>('idle');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settings, setSettings] = useState<Settings>(() => ({
-    ...DEFAULT_SETTINGS,
-    deviceName: loadSavedName() || 'Swastik',
-    voiceName: 'Puck',
-    geminiApiKey: loadSavedGeminiKey(),
-    geminiModel: loadSavedGeminiModel(),
-    geminiGoogleSearch: loadSavedGeminiSearch(),
-    serperApiKey: loadSavedSerperKey(),
-  }));
+  const [settings, setSettings] = useState<Settings>(() => {
+    let systemPrompt = DEFAULT_SETTINGS.systemPrompt;
+    try {
+      systemPrompt = loadSystemPrompt();
+    } catch {
+      /* localStorage unavailable */
+    }
+    return {
+      ...DEFAULT_SETTINGS,
+      deviceName: loadSavedName() || 'Swastik',
+      voiceName: 'Puck',
+      geminiApiKey: loadSavedGeminiKey(),
+      geminiModel: loadSavedGeminiModel(),
+      geminiGoogleSearch: loadSavedGeminiSearch(),
+      serperApiKey: loadSavedSerperKey(),
+      systemPrompt,
+    };
+  });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [webSearchPaused, setWebSearchPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -599,15 +609,11 @@ const App: React.FC = () => {
             systemInstruction: {
               parts: [
                 {
-                  text: `You are ${currentSettings.deviceName}, a friendly voice tutor built by Atharv, Pruthviraj, and Abhilesh (Professor Vikramsinh Saste). Speak naturally in simple Marathi, English, or a mix, following the user. Answer the last question directed at you in one or two sentences. Ignore background chatter. Speak the answer directly without narrating reasoning, instructions, or tools.
-
-Begin explaining right away. Always call show_visual when the user asks to see an image, picture, or diagram. Also use it when a visual helps teach a new topic. Pass a short, specific image search phrase and continue speaking while the image loads. Use check_visual for questions about the image on screen. Use close_visual when the topic changes and the image is no longer relevant.
-
-${
-  geminiGoogleSearch
-    ? 'Use Google Search for requests needing current information or web sources. Answer ordinary conversation and general knowledge directly.'
-    : 'If the user asks for current information that you cannot verify, say so briefly.'
-}`,
+                  text: buildSystemPrompt(
+                    currentSettings.systemPrompt,
+                    currentSettings.deviceName,
+                    geminiGoogleSearch,
+                  ),
                 },
               ],
             },
@@ -904,11 +910,19 @@ ${
 
   const handleReboot = useCallback(
     (newSettings: Settings) => {
+      if (newSettings.systemPrompt !== settingsRef.current.systemPrompt) {
+        try {
+          saveSystemPrompt(newSettings.systemPrompt);
+        } catch {
+          return false;
+        }
+      }
       setIsSettingsOpen(false);
       settingsRef.current = newSettings;
       setSettings(newSettings);
       reconnectAttemptsRef.current = 0;
       void startSession(true);
+      return true;
     },
     [startSession],
   );

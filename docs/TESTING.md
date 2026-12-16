@@ -21,5 +21,5 @@ The Node.js tests cover model-list pagination, Live capability filtering, API er
 4. Ask for an explanation that uses a diagram and confirm that image fetching does not block the spoken reply.
 5. Use **Pause Microphone** and resume it. Reopen Settings to verify the model selection and web-search preference were saved.
 6. Ask to see a diagram during voice chat with the Serper key field empty. Verify Wikimedia Commons supplies an image and audio can start while the image loads.
-7. Enable Google Search for web answers on a project where Google rejects that tool. Verify SWASTIK retries once using the same model, shows that web search is paused, and keeps voice and diagrams available. Verify a second quota rejection becomes an error.
+7. Enable Google Search for web answers on a project where Google rejects that tool. Verify SWASTIK retries once using the same model, shows the paused Search icon in the header, and keeps voice and diagrams available. Activate the icon to see the explanation. Verify a second quota rejection becomes an error.
 8. Perform the same microphone and settings checks on the device when producing an Electron or Android package.

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.2] - 2026-12-16
+
+- Move the Google Search pause notice into a header icon with details on demand.
+
 ## [1.1.1] - 2026-12-16
 
 - Reconnect with the selected Gemini Live model when Google rejects optional web grounding. Voice and image lookup remain available after reconnecting.
@@ -14,5 +18,6 @@
 - Keep developer-provided API keys out of production bundles. Keys for packaged and hosted apps are entered in Settings.
 - Added CI, tests, deployment documentation, and a tagged release workflow.
 
+[1.1.2]: https://github.com/AtharvGhnadat/SWASTIK/tree/v1.1.2
 [1.1.1]: https://github.com/AtharvGhnadat/SWASTIK/tree/v1.1.1
 [1.1.0]: https://github.com/AtharvGhnadat/SWASTIK/tree/v1.1.0

@@ -16,6 +16,7 @@ import { DEFAULT_SETTINGS, AUDIO_SAMPLE_RATE_INPUT, AUDIO_SAMPLE_RATE_OUTPUT } f
 import SettingsMenu from './components/SettingsMenu';
 import { SplitRobotLayout } from './components/SplitRobotLayout';
 import { RobotFacePanel } from './components/RobotFacePanel';
+import { WebSearchStatus } from './components/WebSearchStatus';
 import { VisualContextPanel } from './components/VisualContextPanel';
 import { visualContextService } from './services/visualContextService';
 import {
@@ -940,6 +941,7 @@ ${
       : status === 'speaking'
         ? 'shadow-[0_0_6px_rgba(34,211,238,0.8)]'
         : '';
+  const showSearchStatus = webSearchPaused && !errorMessage;
 
   return (
     <div
@@ -972,9 +974,13 @@ ${
         </div>
 
         <div
-          className="flex items-center gap-2 pointer-events-auto"
+          className={clsx(
+            'relative flex items-center pointer-events-auto',
+            showSearchStatus ? 'gap-1 sm:gap-2' : 'gap-2',
+          )}
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
         >
+          {showSearchStatus && <WebSearchStatus />}
           <button
             aria-label={isMuted ? 'Resume Microphone' : 'Pause Microphone'}
             onClick={(e) => {
@@ -1139,7 +1145,6 @@ ${
             status={status}
             settings={settings}
             errorMessage={errorMessage}
-            webSearchPaused={webSearchPaused}
             statusLabel={statusLabel}
             statusDotColor={statusDotColor}
             statusGlow={statusGlow}

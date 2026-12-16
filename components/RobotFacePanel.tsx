@@ -7,22 +7,13 @@ interface RobotFacePanelProps {
   status: DeviceStatus;
   settings: Settings;
   errorMessage: string | null;
-  webSearchPaused: boolean;
   statusLabel: string;
   statusDotColor: string;
   statusGlow: string;
 }
 
 export const RobotFacePanel: React.FC<RobotFacePanelProps> = React.memo(
-  ({
-    status,
-    settings,
-    errorMessage,
-    webSearchPaused,
-    statusLabel,
-    statusDotColor,
-    statusGlow,
-  }) => {
+  ({ status, settings, errorMessage, statusLabel, statusDotColor, statusGlow }) => {
     return (
       <div className="relative w-full h-full flex flex-col items-center justify-center bg-slate-950">
         {/* Rich ambient radial gradient background */}
@@ -47,14 +38,6 @@ export const RobotFacePanel: React.FC<RobotFacePanelProps> = React.memo(
               className="w-full max-w-lg rounded-2xl border border-red-500/20 bg-slate-900 px-4 py-3 text-center text-sm text-red-400"
             >
               {errorMessage}
-            </p>
-          )}
-          {webSearchPaused && !errorMessage && (
-            <p
-              role="status"
-              className="w-full max-w-lg rounded-2xl border border-blue-400/20 bg-slate-900 px-4 py-3 text-center text-sm text-blue-100"
-            >
-              Google Search paused for this session. Voice and image lookup are ready.
             </p>
           )}
           {/* Status capsule */}

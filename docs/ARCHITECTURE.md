@@ -125,8 +125,11 @@ speaking | error`, driving both UI (`RobotFacePanel`, `EyeDisplay`) and connecti
 flowchart TD
     Start[show_visual tool call] --> Direct{Serper key configured?}
     Direct -- yes --> D[Direct call to google.serper.dev/images]
-    Direct -- no / fails --> V[POST to Vercel function api/image-search]
-    V -- fails / no key anywhere --> W[Wikimedia Commons search API]
+    Direct -- no --> Configured{Image endpoint configured?}
+    D -- fails --> Configured
+    Configured -- yes --> V[POST to configured image endpoint]
+    Configured -- no --> W[Wikimedia Commons search API]
+    V -- fails --> W
     D -- ok --> Cache[LRU cache, 10 entries]
     V -- ok --> Cache
     W -- ok --> Cache
@@ -138,9 +141,8 @@ success:
 
 1. **Direct Serper call** from the browser, if a Serper API key is available (user-entered in
    Settings, or `VITE_SERPER_API_KEY`/`SERPER_API_KEY` env var). Fastest — one network hop.
-2. **Vercel serverless fallback** (`POST` to `VITE_VERCEL_API_URL` or the hardcoded
-   `https://aica-2.vercel.app/api/image-search`) — used when there's no client-side key, or the
-   direct call failed. The Vercel function holds its own `SERPER_API_KEY`.
+2. **Configured image endpoint** — when `VITE_VERCEL_API_URL` is set, the app tries that URL
+   if direct Serper is unavailable. The default setup connects directly to Wikimedia Commons.
 3. **Wikimedia Commons search API** — no key required, last resort, lower image quality/relevance.
 
 Results are cached in an in-memory `Map` (10-entry LRU) keyed by the trimmed search question, to

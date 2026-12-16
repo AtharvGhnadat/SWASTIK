@@ -248,12 +248,20 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ settings, onClose, onUpdate
                   className="mt-0.5 size-4 shrink-0 accent-blue-500"
                 />
                 <span className="space-y-1">
-                  <span className="block text-xs font-semibold text-blue-200">Live web search</span>
+                  <span className="block text-xs font-semibold text-blue-200">
+                    Google Search for web answers
+                  </span>
                   <span id="gemini-search-help" className="block text-xs text-zinc-400">
-                    Lets voice replies use Google Search. Requires a separate Search quota.
+                    Uses Google Search for current information and sources. Availability depends on
+                    your Google project’s Search quota.
                   </span>
                 </span>
               </label>
+
+              <p className="text-xs text-zinc-400">
+                Ask for a picture or diagram during voice chat. Image lookup uses Wikimedia Commons
+                or your optional Serper key.
+              </p>
 
               <div className="relative">
                 <input

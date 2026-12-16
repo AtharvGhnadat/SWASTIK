@@ -10,8 +10,8 @@ SWASTIK is a real-time voice tutor for Marathi and English. It uses Gemini Live 
 
 - Low-latency microphone streaming, spoken replies, and interruption support.
 - A Gemini model picker that loads the models available to the configured key and identifies Live voice models.
-- Optional Google Search for current answers. Live web search starts off because its allowance is separate from voice usage.
-- Educational diagrams from Serper or Wikimedia Commons, loaded while the voice reply plays.
+- Optional Google Search for current answers. If Search hits a quota limit, the app reconnects with the same voice model and image lookup.
+- Ask for a diagram while talking. Images load from Wikimedia Commons or Serper while the voice reply plays.
 
 ## Quick start
 

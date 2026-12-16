@@ -14,16 +14,15 @@ repo reads env vars from a `server/` directory. See [ENVIRONMENT_VARIABLES.md](E
 `SERPER_API_KEY` (Serper.dev), not `SERPAPI_API_KEY` — an easy typo, and the two are different
 services.
 
-If no Serper key is configured anywhere, this is expected behavior, not a bug: the app falls
-through to the Vercel serverless function, and if that also has no key configured, to Wikimedia
-Commons — see [ARCHITECTURE.md](ARCHITECTURE.md#visual-context--image-search). Wikimedia results
-are lower quality/relevance by design; that's the tradeoff of the free, keyless tier.
+With no Serper key and no configured image endpoint, the app uses Wikimedia Commons. Ask for a
+specific image, such as a labeled photosynthesis diagram. See [architecture](ARCHITECTURE.md#visual-context--image-search).
 
 ## Live API reports a quota error with low voice usage
 
-Leave **Live web search** off in Settings and select **Save & Connect**. Google Search has a separate
-allowance. A project can have available Live voice quota and still reject a session that includes
-the web-search tool. The visual diagram lookup uses its own provider.
+Google Search has a separate allowance. If Google rejects a session that includes Search, SWASTIK
+reconnects once using the same model for voice and diagrams. If both attempts return a quota error,
+check the project's Live API limits in Google AI Studio. **Google Search for web answers** in
+Settings controls the optional Search tool.
 
 ## Browser warns about an insecure/self-signed certificate on `npm run dev`
 

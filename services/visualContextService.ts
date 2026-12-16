@@ -1,238 +1,147 @@
-import { VisualContext } from '../types';
+import type { VisualContext } from '../types';
 
-// Simple LRU cache for memory optimization on low RAM devices (max 10 items)
 const searchCache = new Map<string, Partial<VisualContext>>();
-let activeAbortController: AbortController | null = null;
 
-interface SerperImageResult {
-  imageUrl: string;
+interface ImageResult {
+  imageUrl?: string;
   thumbnailUrl?: string;
 }
 
-interface WikiPage {
-  imageinfo?: { url: string }[];
+interface CommonsResult {
+  query?: {
+    pages?: {
+      index?: number;
+      imageinfo?: { mime?: string; url?: string; thumburl?: string; descriptionurl?: string }[];
+    }[];
+  };
 }
 
-/**
- * Preload images into browser cache using Image() objects.
- * When the UI later renders <img src=...>, it loads instantly from cache.
- */
-function preloadImages(urls: string[]) {
-  for (const url of urls) {
-    const img = new Image();
-    img.referrerPolicy = 'no-referrer';
-    img.src = url;
+interface ImageSearchOptions {
+  apiKey?: string;
+  endpoint?: string;
+  signal?: AbortSignal;
+}
+
+async function fetchJson<T>(
+  url: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+  options?: RequestInit,
+): Promise<T | null> {
+  if (signal?.aborted) return null;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel, { once: true });
+  const timeout = setTimeout(cancel, timeoutMs);
+
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    return response.ok ? ((await response.json()) as T) : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', cancel);
   }
 }
 
-/**
- * Filter out problematic image URLs (Facebook CDN, etc.)
- */
-function isValidImageUrl(url: string): boolean {
-  if (!url) return false;
-  return !url.includes('fbsbx.com') && !url.includes('lookaside');
+function isImageUrl(url?: string): url is string {
+  return !!url?.startsWith('https://') && !url.includes('fbsbx.com') && !url.includes('lookaside');
 }
 
 export const visualContextService = {
   async searchImage(
     question: string,
-    serperApiKey?: string,
+    { apiKey, endpoint, signal }: ImageSearchOptions = {},
   ): Promise<Partial<VisualContext> | null> {
-    const trimmedQ = question.trim();
-    if (!trimmedQ) return null;
+    const topic = question.trim();
+    if (!topic || signal?.aborted) return null;
 
-    // Cache hit — instant return
-    if (searchCache.has(trimmedQ)) {
-      return searchCache.get(trimmedQ) || null;
-    }
+    const cached = searchCache.get(topic);
+    if (cached) return cached;
 
-    // Cancel any ongoing image search because user asked a new question
-    if (activeAbortController) {
-      activeAbortController.abort();
-    }
+    const serperKey = apiKey?.trim() || process.env.SERPER_API_KEY;
+    let image: ImageResult | undefined;
+    let sourceUrl: string | undefined;
+    let imageSource: VisualContext['imageSource'] = 'serpapi';
 
-    const abortController = new AbortController();
-    activeAbortController = abortController;
-
-    const finalSerperApiKey = serperApiKey || process.env.SERPER_API_KEY;
-
-    // ─── Strategy 1: Direct Serper API call (fastest — single network hop) ───
-    if (finalSerperApiKey) {
-      try {
-        const timeoutId = setTimeout(() => {
-          abortController.abort();
-        }, 4000); // 4s timeout — direct calls are fast
-
-        const response = await fetch('https://google.serper.dev/images', {
+    if (serperKey) {
+      const result = await fetchJson<{ images?: ImageResult[] }>(
+        'https://google.serper.dev/images',
+        3500,
+        signal,
+        {
           method: 'POST',
-          headers: {
-            'X-API-KEY': finalSerperApiKey,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            q: trimmedQ,
-            gl: 'in',
-            hl: 'en',
-            num: 5,
-          }),
-          signal: abortController.signal,
-        });
-
-        clearTimeout(timeoutId);
-
-        if (response.ok) {
-          const data = await response.json();
-          console.log('Serper API Response:', data);
-          const images = data.images as SerperImageResult[] | undefined;
-
-          if (images && images.length > 0) {
-            // Find the best valid image
-            let bestImage = images[0];
-            for (let i = 0; i < Math.min(5, images.length); i++) {
-              if (isValidImageUrl(images[i].imageUrl)) {
-                bestImage = images[i];
-                break;
-              }
-            }
-
-            // Preload top 3 valid images for instant display + fallback
-            const preloadUrls = images
-              .slice(0, 3)
-              .filter((img) => isValidImageUrl(img.imageUrl))
-              .map((img) => img.imageUrl);
-            preloadImages(preloadUrls);
-
-            const result: Partial<VisualContext> = {
-              title: trimmedQ.charAt(0).toUpperCase() + trimmedQ.slice(1),
-              explanation: '',
-              imageUrl: bestImage.imageUrl || bestImage.thumbnailUrl,
-              thumbnailUrl: bestImage.thumbnailUrl,
-              searchQuery: trimmedQ,
-              imageSource: 'serpapi',
-              active: true,
-            };
-
-            // LRU eviction
-            if (searchCache.size >= 10) {
-              const firstKey = searchCache.keys().next().value;
-              if (firstKey) searchCache.delete(firstKey);
-            }
-            searchCache.set(trimmedQ, result);
-            return result;
-          }
-        } else {
-          const errorText = await response.text();
-          console.error(`Serper API failed with status ${response.status}:`, errorText);
-        }
-      } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
-          console.log('Image search aborted or timed out.');
-          return null;
-        }
-        console.error('Direct Serper call failed:', err);
+          headers: { 'X-API-KEY': serperKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ q: topic, gl: 'in', hl: 'en', num: 5 }),
+        },
+      );
+      if (Array.isArray(result?.images)) {
+        image = result.images.find(
+          ({ imageUrl, thumbnailUrl }) => isImageUrl(imageUrl) || isImageUrl(thumbnailUrl),
+        );
       }
     }
 
-    // ─── Strategy 2: Vercel Serverless Fallback (if direct Serper fails/no key) ───
-    try {
-      console.log('Falling back to Vercel API...');
-
-      const timeoutId = setTimeout(() => {
-        abortController.abort();
-      }, 6000);
-
-      const apiUrl =
-        import.meta.env.VITE_VERCEL_API_URL || 'https://aica-2.vercel.app/api/image-search';
-
-      const vercelResponse = await fetch(apiUrl, {
+    if (!image && endpoint && !signal?.aborted) {
+      const result = await fetchJson<ImageResult & { success?: boolean }>(endpoint, 3500, signal, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: trimmedQ, serperApiKey: finalSerperApiKey }),
-        signal: abortController.signal,
+        body: JSON.stringify({ question: topic, serperApiKey: serperKey }),
       });
-
-      clearTimeout(timeoutId);
-
-      if (vercelResponse.ok) {
-        const vercelData = await vercelResponse.json();
-        if (vercelData.success && vercelData.imageUrl) {
-          // Preload this image
-          preloadImages([vercelData.imageUrl]);
-
-          const result: Partial<VisualContext> = {
-            title: vercelData.title,
-            explanation: '',
-            imageUrl: vercelData.imageUrl,
-            thumbnailUrl: vercelData.thumbnailUrl,
-            searchQuery: vercelData.searchQuery,
-            imageSource: 'serpapi',
-            active: true,
-          };
-          if (searchCache.size >= 10) {
-            const firstKey = searchCache.keys().next().value;
-            if (firstKey) searchCache.delete(firstKey);
-          }
-          searchCache.set(trimmedQ, result);
-          return result;
-        }
+      if (result?.success && (isImageUrl(result.imageUrl) || isImageUrl(result.thumbnailUrl))) {
+        image = result;
       }
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') return null;
-      console.error('Vercel API fallback failed:', err);
     }
 
-    // ─── Strategy 3: Wikipedia (no API key needed, never CORS issues) ───
-    try {
-      const query = trimmedQ
-        .replace(
-          /^(what is|what's|who is|who's|explain|tell me about|show me|how does|what does|diagram of|picture of|image of|can you show( me)?( a)?( picture| image)?( of)?)\s+/i,
-          '',
-        )
-        .replace(/^(a|an|the)\s+/i, '')
-        .replace(/\?$/, '')
-        .trim();
-      const rawTitle = query.charAt(0).toUpperCase() + query.slice(1);
-
-      const commonsUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url&format=json&origin=*`;
-      const searchResponse = await fetch(commonsUrl, { signal: abortController.signal });
-      if (!searchResponse.ok) return null;
-
-      const searchData = await searchResponse.json();
-      if (searchData && searchData.query && searchData.query.pages) {
-        const pages = Object.values(searchData.query.pages) as WikiPage[];
-        if (pages.length > 0) {
-          // Get the first valid image URL
-          for (const page of pages) {
-            if (page.imageinfo && page.imageinfo.length > 0) {
-              const imgUrl = page.imageinfo[0].url;
-
-              preloadImages([imgUrl]);
-
-              const result: Partial<VisualContext> = {
-                title: rawTitle,
-                explanation: '',
-                imageUrl: imgUrl,
-                thumbnailUrl: imgUrl,
-                searchQuery: query,
-                imageSource: 'fallback',
-                active: true,
-              };
-
-              if (searchCache.size >= 10) {
-                const firstKey = searchCache.keys().next().value;
-                if (firstKey) searchCache.delete(firstKey);
-              }
-              searchCache.set(trimmedQ, result);
-              return result;
-            }
-          }
-        }
+    if (!image && !signal?.aborted) {
+      const url = new URL('https://commons.wikimedia.org/w/api.php');
+      url.search = new URLSearchParams({
+        action: 'query',
+        generator: 'search',
+        gsrsearch: topic,
+        gsrnamespace: '6',
+        gsrlimit: '5',
+        prop: 'imageinfo',
+        iiprop: 'url|mime',
+        iiurlwidth: '960',
+        format: 'json',
+        formatversion: '2',
+        origin: '*',
+      }).toString();
+      const result = await fetchJson<CommonsResult>(url.href, 5000, signal);
+      const pages = Array.isArray(result?.query?.pages) ? result.query.pages : [];
+      const firstImage = [...pages]
+        .sort((left, right) => (left.index ?? Infinity) - (right.index ?? Infinity))
+        .flatMap(({ imageinfo }) => imageinfo ?? [])
+        .find(
+          (entry) =>
+            entry.mime?.startsWith('image/') &&
+            (isImageUrl(entry.thumburl) || isImageUrl(entry.url)),
+        );
+      if (firstImage) {
+        image = { imageUrl: firstImage.thumburl, thumbnailUrl: firstImage.url };
+        sourceUrl = isImageUrl(firstImage.descriptionurl) ? firstImage.descriptionurl : undefined;
+        imageSource = 'fallback';
       }
-    } catch (wikiErr) {
-      if (wikiErr instanceof Error && wikiErr.name === 'AbortError') return null;
-      console.error('Wikimedia Commons fallback failed:', wikiErr);
     }
 
-    return null;
+    if (!image || signal?.aborted) return null;
+    const result: Partial<VisualContext> = {
+      title: topic,
+      explanation: '',
+      imageUrl: isImageUrl(image.imageUrl) ? image.imageUrl : image.thumbnailUrl,
+      thumbnailUrl: isImageUrl(image.thumbnailUrl) ? image.thumbnailUrl : undefined,
+      imageSource,
+      sourceUrl,
+      searchQuery: topic,
+      active: true,
+    };
+    if (searchCache.size >= 10) {
+      const firstKey = searchCache.keys().next().value;
+      if (firstKey) searchCache.delete(firstKey);
+    }
+    searchCache.set(topic, result);
+    return result;
   },
 };

@@ -22,6 +22,7 @@ export interface VisualContext {
   explanation: string;
   imageUrl: string;
   thumbnailUrl?: string;
+  sourceUrl?: string;
   searchQuery: string;
   imageSource: 'serpapi' | 'fallback' | 'none';
   active: boolean;

@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.1] - 2026-12-16
+
+- Reconnect with the selected Gemini Live model when Google rejects optional web grounding. Voice and image lookup remain available after reconnecting.
+- Use Wikimedia Commons directly for keyless diagram lookup. Failed image providers now fall through to Commons even after a timeout.
+
 ## [1.1.0] - 2026-12-16
 
 - Added a configurable Gemini Live model picker with automatic model discovery and a saved selection.
@@ -9,4 +14,5 @@
 - Keep developer-provided API keys out of production bundles. Keys for packaged and hosted apps are entered in Settings.
 - Added CI, tests, deployment documentation, and a tagged release workflow.
 
+[1.1.1]: https://github.com/AtharvGhnadat/SWASTIK/tree/v1.1.1
 [1.1.0]: https://github.com/AtharvGhnadat/SWASTIK/tree/v1.1.0

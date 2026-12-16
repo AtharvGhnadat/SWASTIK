@@ -30,7 +30,7 @@ export const VisualContextPanel: React.FC<VisualContextPanelProps> = ({
       )}
     >
       {/* Header bar */}
-      <div className="flex items-center justify-between p-6 border-b border-white/10 bg-slate-950/40 sticky top-0 z-10 shrink-0">
+      <div className="flex items-center justify-between border-b border-white/10 bg-slate-950/40 px-6 pb-4 pt-16 sticky top-0 z-10 shrink-0">
         <StatusBadge
           status={
             status === 'loading'
@@ -112,6 +112,16 @@ export const VisualContextPanel: React.FC<VisualContextPanelProps> = ({
             <h2 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight leading-tight transition-opacity duration-700 opacity-100">
               {context.title}
             </h2>
+          )}
+          {context?.sourceUrl && (
+            <a
+              href={context.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm text-blue-300 underline underline-offset-4"
+            >
+              Image source on Wikimedia Commons
+            </a>
           )}
         </div>
       </TouchScrollArea>

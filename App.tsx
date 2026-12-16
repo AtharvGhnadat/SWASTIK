@@ -196,6 +196,7 @@ const App: React.FC = () => {
     serperApiKey: loadSavedSerperKey(),
   }));
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [webSearchPaused, setWebSearchPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
 
   // Visual Context State
@@ -229,6 +230,7 @@ const App: React.FC = () => {
   const postSpeechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const visualContextRef = useRef<Partial<VisualContext> | null>(null);
   const visualRequestRef = useRef(0);
+  const visualAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     statusRef.current = status;
@@ -330,6 +332,8 @@ const App: React.FC = () => {
 
   // ─── Visual Context Logic ────────────────────────────────────────────────
   const closeVisual = useCallback(() => {
+    visualAbortRef.current?.abort();
+    visualAbortRef.current = null;
     visualRequestRef.current++;
     visualContextRef.current = null;
     setVisualContext(null);
@@ -338,6 +342,9 @@ const App: React.FC = () => {
 
   const triggerImageSearch = useCallback(
     async (text: string, isCurrentSession: () => boolean) => {
+      visualAbortRef.current?.abort();
+      const controller = new AbortController();
+      visualAbortRef.current = controller;
       const request = ++visualRequestRef.current;
       const isCurrentSearch = () => isCurrentSession() && visualRequestRef.current === request;
       const loadingContext: Partial<VisualContext> = {
@@ -353,9 +360,14 @@ const App: React.FC = () => {
       setVisualStatus('loading');
 
       const result = await visualContextService
-        .searchImage(text, settingsRef.current.serperApiKey)
+        .searchImage(text, {
+          apiKey: settingsRef.current.serperApiKey,
+          endpoint: import.meta.env.VITE_VERCEL_API_URL,
+          signal: controller.signal,
+        })
         .catch(() => null);
       if (!isCurrentSearch()) return;
+      visualAbortRef.current = null;
       if (result) {
         visualContextRef.current = { ...result, active: true };
         setVisualContext(visualContextRef.current);
@@ -375,6 +387,7 @@ const App: React.FC = () => {
 
   const endSession = useCallback(() => {
     sessionAttemptRef.current++;
+    visualAbortRef.current?.abort();
     sessionStartingRef.current = false;
     isConnectedRef.current = false;
     clearTimers();
@@ -415,9 +428,11 @@ const App: React.FC = () => {
 
   // Holds the latest startSession so scheduleReconnect can call it without a
   // circular useCallback dependency (startSession itself depends on scheduleReconnect).
-  const startSessionRef = useRef<() => void>(() => {});
+  const startSessionRef = useRef<
+    (replaceExistingSession?: boolean, skipWebSearch?: boolean) => void
+  >(() => {});
 
-  const scheduleReconnect = useCallback(() => {
+  const scheduleReconnect = useCallback((skipWebSearch: boolean) => {
     if (reconnectTimerRef.current) return;
     if (reconnectAttemptsRef.current >= MAX_RECONNECT_ATTEMPTS) {
       return;
@@ -426,12 +441,12 @@ const App: React.FC = () => {
     const delay = RECONNECT_DELAY_MS * reconnectAttemptsRef.current;
     reconnectTimerRef.current = setTimeout(() => {
       reconnectTimerRef.current = null;
-      startSessionRef.current();
+      startSessionRef.current(false, skipWebSearch);
     }, delay);
   }, []);
 
   const startSession = useCallback(
-    async (replaceExistingSession = false) => {
+    async (replaceExistingSession = false, skipWebSearch = false) => {
       if (!replaceExistingSession && (isConnectedRef.current || sessionStartingRef.current)) return;
       endSession();
       closeVisual();
@@ -439,10 +454,12 @@ const App: React.FC = () => {
       const isCurrentSession = () => sessionAttemptRef.current === attempt;
       sessionStartingRef.current = true;
       setErrorMessage(null);
+      setWebSearchPaused(false);
       setStatus('connecting');
 
       const currentSettings = settingsRef.current;
-      const { geminiModel, geminiGoogleSearch } = currentSettings;
+      const { geminiModel } = currentSettings;
+      const geminiGoogleSearch = currentSettings.geminiGoogleSearch && !skipWebSearch;
       const extendedThinking = geminiModel === GEMINI_3_8_EXTENDED_THINKING;
       const supportsAsyncTools =
         geminiModel === GEMINI_4_LIVE || geminiModel === GEMINI_3_8_LIVE || extendedThinking;
@@ -464,6 +481,7 @@ const App: React.FC = () => {
         readyAt = Date.now();
         sessionStartingRef.current = false;
         isConnectedRef.current = true;
+        setWebSearchPaused(skipWebSearch);
         setStatus('listening');
       };
 
@@ -582,7 +600,7 @@ const App: React.FC = () => {
                 {
                   text: `You are ${currentSettings.deviceName}, a friendly voice tutor built by Atharv, Pruthviraj, and Abhilesh (Professor Vikramsinh Saste). Speak naturally in simple Marathi, English, or a mix, following the user. Answer the last question directed at you in one or two sentences. Ignore background chatter. Speak the answer directly without narrating reasoning, instructions, or tools.
 
-Begin explaining right away. Use show_visual when a diagram or image helps teach a new topic or the user requests one. Continue speaking while the image loads. Use check_visual for questions about the image on screen, and answer only from available image context. Use close_visual when the topic changes and the image is no longer relevant.
+Begin explaining right away. Always call show_visual when the user asks to see an image, picture, or diagram. Also use it when a visual helps teach a new topic. Pass a short, specific image search phrase and continue speaking while the image loads. Use check_visual for questions about the image on screen. Use close_visual when the topic changes and the image is no longer relevant.
 
 ${
   geminiGoogleSearch
@@ -607,7 +625,7 @@ ${
                         topic: {
                           type: Type.STRING,
                           description:
-                            "The exact Google Images search query to find the best image (e.g., 'Photosynthesis simple diagram', 'Human heart anatomy'). Be specific to get a good educational image.",
+                            'A short, specific image search phrase, in English when possible, such as "photosynthesis diagram" or "human heart anatomy".',
                         },
                       },
                       required: ['topic'],
@@ -759,10 +777,12 @@ ${
               if (!isCurrentSession()) return;
               const reason = e.reason?.trim().replaceAll(apiKey, '[redacted]');
               if (reason && /quota|billing|rate limit|resource[_ ]exhausted/i.test(reason)) {
+                if (geminiGoogleSearch) {
+                  startSessionRef.current(true, true);
+                  return;
+                }
                 fail(
-                  geminiGoogleSearch
-                    ? 'Google returned a quota error. Turn off Live web search in Settings and reconnect.'
-                    : `Google returned a quota error for ${geminiModel}. Check the project’s Live API limits in AI Studio.`,
+                  `Google returned a quota error for ${geminiModel}. Check the project’s Live API limits in AI Studio.`,
                 );
                 return;
               }
@@ -776,7 +796,7 @@ ${
               // Retry established sessions on normal expiry or transient transport failures.
               if (readyAt !== undefined && [1000, 1001, 1006, 1011, 1012, 1013].includes(e.code)) {
                 if (Date.now() - readyAt >= 15000) reconnectAttemptsRef.current = 0;
-                scheduleReconnect();
+                scheduleReconnect(skipWebSearch);
               }
             },
           },
@@ -1119,6 +1139,7 @@ ${
             status={status}
             settings={settings}
             errorMessage={errorMessage}
+            webSearchPaused={webSearchPaused}
             statusLabel={statusLabel}
             statusDotColor={statusDotColor}
             statusGlow={statusGlow}

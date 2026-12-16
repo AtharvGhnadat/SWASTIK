@@ -6,17 +6,13 @@ interface TouchScrollAreaProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
 }
 
-export const TouchScrollArea: React.FC<TouchScrollAreaProps> = ({ children, className, ...props }) => {
+export const TouchScrollArea: React.FC<TouchScrollAreaProps> = ({
+  children,
+  className,
+  ...props
+}) => {
   return (
-    <div 
-      className={twMerge(
-        clsx(
-          "touch-scroll no-scrollbar h-full w-full",
-          className
-        )
-      )} 
-      {...props}
-    >
+    <div className={twMerge(clsx('touch-scroll no-scrollbar h-full w-full', className))} {...props}>
       {children}
     </div>
   );

@@ -12,8 +12,8 @@ echo "App directory: $APP_DIR"
 
 # ── Step 1: Install Node.js if not present ────────────────────────────
 if ! command -v node &> /dev/null; then
-    echo "Installing Node.js 20..."
-    curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+    echo "Installing Node.js 22..."
+    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
     sudo apt-get install -y nodejs
 fi
 echo "Node.js $(node -v)"
@@ -27,7 +27,7 @@ fi
 # ── Step 3: Install dependencies ─────────────────────────────────────
 echo "Installing npm dependencies..."
 cd "$APP_DIR"
-npm install
+npm ci
 
 # ── Step 4: Build the frontend ───────────────────────────────────────
 echo "Building frontend..."
@@ -37,7 +37,12 @@ npm run build
 chmod +x "${APP_DIR}/launch.sh"
 echo "launch.sh made executable"
 
-APPIMAGE="${APP_DIR}/release/EMO AI Companion-1.0.0-arm64.AppImage"
+VERSION="$(node -p "require('./package.json').version")"
+ARCH=arm64
+if [ "$(uname -m)" = armv7l ]; then
+    ARCH=armv7l
+fi
+APPIMAGE="${APP_DIR}/release/EMO AI Companion-${VERSION}-${ARCH}.AppImage"
 if [ -f "$APPIMAGE" ]; then
     chmod +x "$APPIMAGE"
     echo "AppImage made executable"
@@ -111,6 +116,5 @@ echo ""
 echo "To run NOW:      ${APP_DIR}/launch.sh"
 echo "On next reboot:  App will auto-start automatically!"
 echo ""
-echo "Make sure your .env.local has:"
-echo "    GEMINI_API_KEY=your_api_key_here"
+echo "Open the app's Settings and enter your Gemini API key."
 echo "=========================================="

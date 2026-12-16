@@ -1,5 +1,4 @@
-
-export type DeviceStatus = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error';
+export type DeviceStatus = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking' | 'error';
 
 export interface Settings {
   deviceName: string;
@@ -8,6 +7,8 @@ export interface Settings {
   eyeColor: string;
   voiceName: 'Zephyr' | 'Puck' | 'Charon' | 'Kore' | 'Fenrir';
   geminiApiKey?: string;
+  geminiModel: string;
+  geminiGoogleSearch: boolean;
   serperApiKey?: string;
 }
 
@@ -22,6 +23,6 @@ export interface VisualContext {
   imageUrl: string;
   thumbnailUrl?: string;
   searchQuery: string;
-  imageSource: "serpapi" | "fallback" | "none";
+  imageSource: 'serpapi' | 'fallback' | 'none';
   active: boolean;
 }

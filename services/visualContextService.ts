@@ -4,6 +4,15 @@ import { VisualContext } from '../types';
 const searchCache = new Map<string, Partial<VisualContext>>();
 let activeAbortController: AbortController | null = null;
 
+interface SerperImageResult {
+  imageUrl: string;
+  thumbnailUrl?: string;
+}
+
+interface WikiPage {
+  imageinfo?: { url: string }[];
+}
+
 /**
  * Preload images into browser cache using Image() objects.
  * When the UI later renders <img src=...>, it loads instantly from cache.
@@ -25,7 +34,10 @@ function isValidImageUrl(url: string): boolean {
 }
 
 export const visualContextService = {
-  async searchImage(question: string, serperApiKey?: string): Promise<Partial<VisualContext> | null> {
+  async searchImage(
+    question: string,
+    serperApiKey?: string,
+  ): Promise<Partial<VisualContext> | null> {
     const trimmedQ = question.trim();
     if (!trimmedQ) return null;
 
@@ -38,11 +50,11 @@ export const visualContextService = {
     if (activeAbortController) {
       activeAbortController.abort();
     }
-    
+
     const abortController = new AbortController();
     activeAbortController = abortController;
 
-    const finalSerperApiKey = serperApiKey || import.meta.env.VITE_SERPER_API_KEY || (process.env as any).SERPER_API_KEY;
+    const finalSerperApiKey = serperApiKey || process.env.SERPER_API_KEY;
 
     // ─── Strategy 1: Direct Serper API call (fastest — single network hop) ───
     if (finalSerperApiKey) {
@@ -55,23 +67,23 @@ export const visualContextService = {
           method: 'POST',
           headers: {
             'X-API-KEY': finalSerperApiKey,
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
           },
           body: JSON.stringify({
             q: trimmedQ,
             gl: 'in',
             hl: 'en',
-            num: 5
+            num: 5,
           }),
-          signal: abortController.signal
+          signal: abortController.signal,
         });
 
         clearTimeout(timeoutId);
 
         if (response.ok) {
           const data = await response.json();
-          console.log("Serper API Response:", data);
-          const images = data.images;
+          console.log('Serper API Response:', data);
+          const images = data.images as SerperImageResult[] | undefined;
 
           if (images && images.length > 0) {
             // Find the best valid image
@@ -86,8 +98,8 @@ export const visualContextService = {
             // Preload top 3 valid images for instant display + fallback
             const preloadUrls = images
               .slice(0, 3)
-              .filter((img: any) => isValidImageUrl(img.imageUrl))
-              .map((img: any) => img.imageUrl);
+              .filter((img) => isValidImageUrl(img.imageUrl))
+              .map((img) => img.imageUrl);
             preloadImages(preloadUrls);
 
             const result: Partial<VisualContext> = {
@@ -97,7 +109,7 @@ export const visualContextService = {
               thumbnailUrl: bestImage.thumbnailUrl,
               searchQuery: trimmedQ,
               imageSource: 'serpapi',
-              active: true
+              active: true,
             };
 
             // LRU eviction
@@ -112,8 +124,8 @@ export const visualContextService = {
           const errorText = await response.text();
           console.error(`Serper API failed with status ${response.status}:`, errorText);
         }
-      } catch (err: any) {
-        if (err.name === 'AbortError') {
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
           console.log('Image search aborted or timed out.');
           return null;
         }
@@ -123,21 +135,22 @@ export const visualContextService = {
 
     // ─── Strategy 2: Vercel Serverless Fallback (if direct Serper fails/no key) ───
     try {
-      console.log("Falling back to Vercel API...");
-      
+      console.log('Falling back to Vercel API...');
+
       const timeoutId = setTimeout(() => {
         abortController.abort();
       }, 6000);
 
-      const apiUrl = import.meta.env.VITE_VERCEL_API_URL || 'https://aica-2.vercel.app/api/image-search';
+      const apiUrl =
+        import.meta.env.VITE_VERCEL_API_URL || 'https://aica-2.vercel.app/api/image-search';
 
       const vercelResponse = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: trimmedQ, serperApiKey: finalSerperApiKey }),
-        signal: abortController.signal
+        signal: abortController.signal,
       });
-      
+
       clearTimeout(timeoutId);
 
       if (vercelResponse.ok) {
@@ -153,7 +166,7 @@ export const visualContextService = {
             thumbnailUrl: vercelData.thumbnailUrl,
             searchQuery: vercelData.searchQuery,
             imageSource: 'serpapi',
-            active: true
+            active: true,
           };
           if (searchCache.size >= 10) {
             const firstKey = searchCache.keys().next().value;
@@ -163,44 +176,48 @@ export const visualContextService = {
           return result;
         }
       }
-    } catch (err: any) {
-      if (err.name === 'AbortError') return null;
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return null;
       console.error('Vercel API fallback failed:', err);
     }
-      
+
     // ─── Strategy 3: Wikipedia (no API key needed, never CORS issues) ───
     try {
-      let query = trimmedQ.replace(/^(what is|what's|who is|who's|explain|tell me about|show me|how does|what does|diagram of|picture of|image of|can you show( me)?( a)?( picture| image)?( of)?)\s+/i, '')
+      const query = trimmedQ
+        .replace(
+          /^(what is|what's|who is|who's|explain|tell me about|show me|how does|what does|diagram of|picture of|image of|can you show( me)?( a)?( picture| image)?( of)?)\s+/i,
+          '',
+        )
         .replace(/^(a|an|the)\s+/i, '')
         .replace(/\?$/, '')
         .trim();
-      let rawTitle = query.charAt(0).toUpperCase() + query.slice(1);
-      
+      const rawTitle = query.charAt(0).toUpperCase() + query.slice(1);
+
       const commonsUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url&format=json&origin=*`;
       const searchResponse = await fetch(commonsUrl, { signal: abortController.signal });
       if (!searchResponse.ok) return null;
-      
+
       const searchData = await searchResponse.json();
       if (searchData && searchData.query && searchData.query.pages) {
-        const pages = Object.values(searchData.query.pages) as any[];
+        const pages = Object.values(searchData.query.pages) as WikiPage[];
         if (pages.length > 0) {
           // Get the first valid image URL
           for (const page of pages) {
             if (page.imageinfo && page.imageinfo.length > 0) {
               const imgUrl = page.imageinfo[0].url;
-              
+
               preloadImages([imgUrl]);
 
               const result: Partial<VisualContext> = {
                 title: rawTitle,
-                explanation: '', 
+                explanation: '',
                 imageUrl: imgUrl,
                 thumbnailUrl: imgUrl,
                 searchQuery: query,
                 imageSource: 'fallback',
-                active: true
+                active: true,
               };
-              
+
               if (searchCache.size >= 10) {
                 const firstKey = searchCache.keys().next().value;
                 if (firstKey) searchCache.delete(firstKey);
@@ -211,11 +228,11 @@ export const visualContextService = {
           }
         }
       }
-    } catch (wikiErr: any) {
-      if (wikiErr.name === 'AbortError') return null;
-      console.error("Wikimedia Commons fallback failed:", wikiErr);
+    } catch (wikiErr) {
+      if (wikiErr instanceof Error && wikiErr.name === 'AbortError') return null;
+      console.error('Wikimedia Commons fallback failed:', wikiErr);
     }
-    
+
     return null;
-  }
+  },
 };

@@ -1,78 +1,55 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# SWASTIK
 
-# EMO AI Companion
+[![CI](https://github.com/AtharvGhnadat/SWASTIK/actions/workflows/ci.yml/badge.svg)](https://github.com/AtharvGhnadat/SWASTIK/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/tag/AtharvGhnadat/SWASTIK?label=version)](https://github.com/AtharvGhnadat/SWASTIK/tags)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-EMO is an education assistant robot powered by the Gemini Live API with visual context capabilities using SerpApi. It features a responsive split-screen UI optimized for touchscreen displays, running smoothly on low RAM devices like the Raspberry Pi 5 and Lenovo Android Tab.
+SWASTIK is a real-time voice tutor for Marathi and English. It uses Gemini Live for conversation and can display a diagram while explaining a topic. The React app runs in the browser and also powers the Electron kiosk and Android shell.
 
-## 1. Setup for development
+## Features
 
-**Prerequisites:** Node.js (v18+ recommended)
+- Low-latency microphone streaming, spoken replies, and interruption support.
+- A Gemini model picker that loads the models available to the configured key and identifies Live voice models.
+- Optional Google Search for current answers. Live web search starts off because its allowance is separate from voice usage.
+- Educational diagrams from Serper or Wikimedia Commons, loaded while the voice reply plays.
 
-Clone the repository and install dependencies:
+## Quick start
+
+Requires Node.js 22.22.1 or newer. Node.js 24 LTS is the CI version. You also need a microphone and a [Gemini API key](https://aistudio.google.com/api-keys).
+
 ```bash
-npm install
+git clone https://github.com/AtharvGhnadat/SWASTIK.git
+cd SWASTIK
+npm ci
+npm run dev
 ```
 
-## 2. Setup Gemini key
+Open **https://localhost:3000**, open **Settings**, enter your Gemini API key, choose a Live voice model, and select **Save & Connect**. Allow microphone access when prompted. A Serper key is optional.
 
-Set your Gemini API key in `server/.env` and/or `.env.local`:
-```env
-GEMINI_API_KEY=your_gemini_key_here
-```
-*(Note: If you were previously using `API_KEY`, it will still work for backward compatibility).*
+The development server uses a self-signed certificate. For public hosting, serve the production build over HTTPS and provide keys through app Settings. The [environment guide](docs/ENVIRONMENT_VARIABLES.md) covers local development overrides and the optional image-search endpoint.
 
-## 3. Setup SerpApi key
+## Build and verify
 
-Set your SerpApi key in `server/.env` for the image search feature to work:
-```env
-SERPAPI_API_KEY=your_serpapi_key_here
-```
+| Command                        | Purpose                                                               |
+| ------------------------------ | --------------------------------------------------------------------- |
+| `npm run lint`                 | Check source code with ESLint                                         |
+| `npm run format:check`         | Check formatting with Prettier                                        |
+| `npm run typecheck`            | Check TypeScript                                                      |
+| `npm test`                     | Test model discovery and microphone frame handling                    |
+| `npm run build`                | Build the web app into `dist/`                                        |
+| `npm run electron:dev`         | Run the desktop shell with Vite                                       |
+| `npm run electron:build:arm64` | Package the Raspberry Pi Electron app on a supported Linux build host |
+| `npm run build:android`        | Build the web app and sync Android assets with Capacitor              |
 
-## 4. Run backend
+See [deployment](docs/DEPLOYMENT.md) for platform prerequisites and the Android shell’s hosted URL.
 
-The Node.js Express backend handles image searches and topic relevance logic securely.
-```bash
-npm run dev:server
-```
-*(Runs on port 5000 by default)*
+## Documentation
 
-## 5. Run frontend
+- [Architecture](docs/ARCHITECTURE.md) and [API reference](docs/API_DOCUMENTATION.md)
+- [Development setup](docs/DEVELOPMENT_SETUP.md) and [testing](docs/TESTING.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md) and [security](docs/SECURITY.md)
+- [Contributing and releases](CONTRIBUTING.md) and [changelog](CHANGELOG.md)
 
-In a separate terminal, run the Vite frontend:
-```bash
-npm run dev:app
-```
-*Alternatively, run both simultaneously with `npm run dev:all`.*
+## License
 
-## 6. Run Electron on Raspberry Pi
-
-To start in Electron mode (optimized for 11-inch touchscreen and kiosk mode):
-```bash
-npm run electron:dev
-```
-For production build:
-```bash
-npm run electron:build
-# or for ARM64:
-npm run electron:build:arm64
-```
-
-## 7. Build Android APK for Lenovo Tab
-
-This project uses Capacitor for Android support. To build the APK:
-```bash
-npm run build:android
-```
-Then open the `android` folder in Android Studio to run or build the final APK.
-
-## 8. Troubleshooting
-
-- **Missing API key**: Check your `.env` files in both the root and `server` directories.
-- **Image not showing**: Ensure `SERPAPI_API_KEY` is correct and your internet connection is stable.
-- **API limit over**: If SerpApi limits are reached, the visual context panel will show an error or fallback message gracefully.
-- **Internet issue**: The app will display connection errors on the UI without crashing.
-- **Touch scroll not working**: Ensure you are using a touch-enabled device or simulating touch in dev tools. Visible scrollbars are intentionally hidden.
-- **Blank screen on Android**: Ensure `VITE_BACKEND_URL` is set correctly pointing to your accessible backend server IP, not just `localhost`.
-- **Low RAM performance tips**: The app uses memory caching and async decoding. Avoid keeping too many heavy background apps running on 1GB RAM devices.
+[MIT](LICENSE).

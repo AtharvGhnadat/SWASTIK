@@ -7,6 +7,8 @@ export const DEFAULT_SETTINGS: Settings = {
   eyeColor: '#00f2ff', // Neon Cyan
   voiceName: 'Kore', // Female-sounding voice
   geminiApiKey: '',
+  geminiModel: 'gemini-3.1-flash-live-preview',
+  geminiGoogleSearch: false,
   serperApiKey: '',
 };
 

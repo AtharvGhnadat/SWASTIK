@@ -7,7 +7,8 @@ interface FaceDisplayProps {
   color: string;
 }
 
-const EyeDisplay: React.FC<FaceDisplayProps> = ({ status, color }) => {
+const EyeDisplay: React.FC<FaceDisplayProps> = ({ status: sessionStatus, color }) => {
+  const status = sessionStatus === 'connecting' ? 'thinking' : sessionStatus;
   const [blinkPhase, setBlinkPhase] = useState(0);
   const blinkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -17,28 +18,37 @@ const EyeDisplay: React.FC<FaceDisplayProps> = ({ status, color }) => {
   const [speakScale, setSpeakScale] = useState(1);
   const speakTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Blinking Logic
-  const scheduleBlink = useCallback(() => {
+  // Blinking Logic — a named function expression so the recursive self-calls
+  // below bind to its own stable identity rather than the outer `const`.
+  const scheduleBlink = useCallback(function scheduleBlinkTick() {
     const delay = 2000 + Math.random() * 4000;
     blinkTimerRef.current = setTimeout(() => {
       setBlinkPhase(1); // Close
-      setTimeout(() => {
-        setBlinkPhase(0); // Open
-        if (Math.random() < 0.25) {
-          setTimeout(() => {
-            setBlinkPhase(1);
-            setTimeout(() => { setBlinkPhase(0); scheduleBlink(); }, 100);
-          }, 150);
-        } else {
-          scheduleBlink();
-        }
-      }, 100 + Math.random() * 40);
+      setTimeout(
+        () => {
+          setBlinkPhase(0); // Open
+          if (Math.random() < 0.25) {
+            setTimeout(() => {
+              setBlinkPhase(1);
+              setTimeout(() => {
+                setBlinkPhase(0);
+                scheduleBlinkTick();
+              }, 100);
+            }, 150);
+          } else {
+            scheduleBlinkTick();
+          }
+        },
+        100 + Math.random() * 40,
+      );
     }, delay);
   }, []);
 
   useEffect(() => {
     scheduleBlink();
-    return () => { if (blinkTimerRef.current) clearTimeout(blinkTimerRef.current); };
+    return () => {
+      if (blinkTimerRef.current) clearTimeout(blinkTimerRef.current);
+    };
   }, [scheduleBlink]);
 
   // Micro-saccades
@@ -58,7 +68,9 @@ const EyeDisplay: React.FC<FaceDisplayProps> = ({ status, color }) => {
         setPupilOffset({ x: (Math.random() - 0.5) * 30, y: (Math.random() - 0.5) * 20 });
       }
     }, interval);
-    return () => { if (driftRef.current) clearInterval(driftRef.current); };
+    return () => {
+      if (driftRef.current) clearInterval(driftRef.current);
+    };
   }, [status]);
 
   // Speaking Animation (Hardware Accelerated)
@@ -72,7 +84,9 @@ const EyeDisplay: React.FC<FaceDisplayProps> = ({ status, color }) => {
     } else {
       setSpeakScale(0);
     }
-    return () => { if (speakTimerRef.current) clearTimeout(speakTimerRef.current); };
+    return () => {
+      if (speakTimerRef.current) clearTimeout(speakTimerRef.current);
+    };
   }, [status]);
 
   // Massive scaling for 11" Tablet Landscape
@@ -136,9 +150,9 @@ const EyeDisplay: React.FC<FaceDisplayProps> = ({ status, color }) => {
           y: pupilOffset.y,
           scaleY: blinkPhase === 1 ? 0.05 : 1, // Hardware accelerated blink
           scaleX: 1,
-          boxShadow: `0 0 50px ${color}99, inset 0 0 30px ${color}AA` // Enhanced premium glow
+          boxShadow: `0 0 50px ${color}99, inset 0 0 30px ${color}AA`, // Enhanced premium glow
         }}
-        transition={{ type: "spring", stiffness: 300, damping: 25 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 25 }}
         style={{ backgroundColor: color, margin: '0 80px' }} // Increased gap for 11"
       >
         {/* Lids */}
@@ -146,21 +160,34 @@ const EyeDisplay: React.FC<FaceDisplayProps> = ({ status, color }) => {
           className="absolute left-[-40%] top-[-10%]"
           initial={false}
           animate={{ height: topLidHeight, rotate: topLidRotate }}
-          transition={{ type: "spring", stiffness: 200, damping: 20 }}
-          style={{ backgroundColor: '#020617', transformOrigin: 'bottom center', zIndex: 10, width: '180%' }}
+          transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+          style={{
+            backgroundColor: '#020617',
+            transformOrigin: 'bottom center',
+            zIndex: 10,
+            width: '180%',
+          }}
         />
         <motion.div
           className="absolute left-[-40%] bottom-[-10%]"
           initial={false}
           animate={{ height: botLidHeight, rotate: botLidRotate }}
-          transition={{ type: "spring", stiffness: 200, damping: 20 }}
-          style={{ backgroundColor: '#020617', transformOrigin: 'top center', zIndex: 10, width: '180%' }}
+          transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+          style={{
+            backgroundColor: '#020617',
+            transformOrigin: 'top center',
+            zIndex: 10,
+            width: '180%',
+          }}
         />
 
         {/* Highlights */}
         <motion.div
           className="absolute top-[18%] left-[22%] w-[40px] h-[55px] bg-white rounded-full"
-          animate={{ opacity: status === 'error' ? 0 : 0.65, scale: status === 'listening' ? 1.2 : 1 }}
+          animate={{
+            opacity: status === 'error' ? 0 : 0.65,
+            scale: status === 'listening' ? 1.2 : 1,
+          }}
           style={{ zIndex: 5 }}
         />
         <motion.div
@@ -181,7 +208,7 @@ const EyeDisplay: React.FC<FaceDisplayProps> = ({ status, color }) => {
       transition={{
         duration: status === 'speaking' ? 0.8 : 3,
         repeat: Infinity,
-        ease: "easeInOut"
+        ease: 'easeInOut',
       }}
     >
       {renderEye('left')}
@@ -196,7 +223,7 @@ const EyeDisplay: React.FC<FaceDisplayProps> = ({ status, color }) => {
               boxShadow: `0 0 30px ${color}AA`,
               borderRadius: '35px',
               width: '80px', // Fixed base dimensions to prevent layout thrashing
-              height: '30px'
+              height: '30px',
             }}
             initial={{ opacity: 0, scaleX: 0.5, scaleY: 0 }}
             animate={{

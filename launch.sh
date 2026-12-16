@@ -51,7 +51,12 @@ amixer set Master 100% 2>/dev/null
 amixer set PCM 100% 2>/dev/null
 
 # ── Launch the Electron app ──────────────────────────────────────────
-APPIMAGE="${APP_DIR}/release/EMO AI Companion-1.0.0-arm64.AppImage"
+VERSION="$(cd "$APP_DIR" && node -p "require('./package.json').version")"
+ARCH=arm64
+if [ "$(uname -m)" = armv7l ]; then
+    ARCH=armv7l
+fi
+APPIMAGE="${APP_DIR}/release/EMO AI Companion-${VERSION}-${ARCH}.AppImage"
 
 if [ -f "$APPIMAGE" ]; then
     echo "[EMO] Launching AppImage: $APPIMAGE"

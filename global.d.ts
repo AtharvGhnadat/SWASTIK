@@ -13,3 +13,8 @@ interface Window {
     maximizeToggle: () => void;
   };
 }
+
+interface Navigator {
+  // Legacy Cordova/PhoneGap exit API, present on older Capacitor Android builds.
+  app?: { exitApp: () => void };
+}

@@ -19,7 +19,7 @@ app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('disable-software-rasterizer');
 
 // Ignore certificate errors for our local HTTPS development server
-app.commandLine.appendSwitch('ignore-certificate-errors');
+if (!app.isPackaged) app.commandLine.appendSwitch('ignore-certificate-errors');
 
 let mainWindow;
 
@@ -35,11 +35,11 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     // ── Maximized window (not fullscreen) so user can minimize ────────────
     fullscreen: false,
-    frame: false,            // No native title bar — we draw our own controls
+    frame: false, // No native title bar — we draw our own controls
     titleBarStyle: 'hidden',
     autoHideMenuBar: true,
     backgroundColor: '#000000',
-    show: false,             // Show after ready-to-show to avoid white flash
+    show: false, // Show after ready-to-show to avoid white flash
     minimizable: true,
     maximizable: true,
     resizable: true,
@@ -85,8 +85,6 @@ function createWindow() {
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
   });
-
-
 
   mainWindow.on('closed', () => {
     mainWindow = null;

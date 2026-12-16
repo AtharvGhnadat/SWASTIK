@@ -6,8 +6,8 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   server: {
     url: 'https://aica-2.vercel.app',
-    cleartext: true
-  }
+    cleartext: true,
+  },
 };
 
 export default config;
